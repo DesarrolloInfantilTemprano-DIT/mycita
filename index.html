@@ -53,11 +53,6 @@
             background: #ffffff;
             color: #1e293b;
         }
-        select:disabled {
-            background: #f1f5f9;
-            color: #94a3b8;
-            cursor: not-allowed;
-        }
         .search-row input {
             flex: 1;
             font-size: 15px;
@@ -117,6 +112,34 @@
             color: #1e293b;
             margin-top: 2px;
         }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            font-size: 13px;
+        }
+        th, td {
+            padding: 9px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th {
+            background: #f1f5f9;
+            font-size: 11px;
+            font-weight: bold;
+            color: #475569;
+            text-transform: uppercase;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        .sin-registros {
+            font-size: 13px;
+            color: #64748b;
+            margin: 0;
+        }
         @media (max-width: 560px) {
             .grid-paciente, .grid-cita { grid-template-columns: 1fr; }
         }
@@ -135,8 +158,8 @@
 
         <div class="service-row">
             <label for="servicioSelect">Servicio / Consultorio</label>
-            <select id="servicioSelect" disabled onchange="actualizarVistaCita()">
-                <option value="TODOS">TODOS</option>
+            <select id="servicioSelect" onchange="actualizarVistaCita()">
+                <option value="TODOS" selected>TODOS</option>
             </select>
         </div>
 
@@ -189,6 +212,11 @@
                 </div>
             </div>
         </div>
+
+        <div id="bloqueTodosServicios" class="bloque">
+            <h2>Fechas de Todos los Servicios</h2>
+            <div id="contenedorTodosServicios"></div>
+        </div>
     </div>
 
     <script>
@@ -203,7 +231,7 @@
                 const d = new Date((Number(valor) - 25569) * 86400 * 1000);
                 return d.toLocaleDateString('es-PE', { timeZone: 'UTC' });
             }
-            const s = String(valor).trim();
+            const s = String(valor).replace(/'/g, "").trim();
             if (s.includes("T") || /^\d{4}-\d{2}-\d{2}/.test(s)) {
                 const d = new Date(s);
                 if (!isNaN(d.getTime())) {
@@ -230,34 +258,55 @@
             return isNaN(d.getTime()) ? null : d;
         }
 
-        function obtenerRegistrosCitas(payloadCitas) {
+        function obtenerRegistrosNormalizados(payloadCitas) {
+            let registros = [];
             if (payloadCitas && Array.isArray(payloadCitas.historial)) {
-                return payloadCitas.historial;
+                registros = payloadCitas.historial;
+            } else if (Array.isArray(payloadCitas)) {
+                registros = payloadCitas;
+            } else if (payloadCitas && Array.isArray(payloadCitas.data)) {
+                registros = payloadCitas.data;
             }
-            if (Array.isArray(payloadCitas)) {
-                return payloadCitas;
+
+            const normalizados = [];
+            for (const reg of registros) {
+                if (!reg || typeof reg !== 'object') continue;
+                const rawFecha = reg.fecha || reg.FECHA_CITA || reg.fechaCita || "";
+                const rawTurno = reg.turno || reg.TURNO || "";
+                const rawCons = reg.consultorio || reg.CONSULTORIO || "";
+
+                if (!rawFecha || String(rawFecha).trim() === "" || String(rawFecha).trim() === "-") continue;
+
+                const fechaObj = parseFechaOrden(rawFecha);
+                normalizados.push({
+                    fechaObj,
+                    fechaTexto: formatearFecha(rawFecha),
+                    turnoTexto: rawTurno && String(rawTurno).trim() !== "" ? String(rawTurno).trim().toUpperCase() : "-",
+                    consultorioTexto: rawCons && String(rawCons).trim() !== "" ? String(rawCons).trim().toUpperCase() : "-"
+                });
             }
-            if (payloadCitas && Array.isArray(payloadCitas.data)) {
-                return payloadCitas.data;
-            }
-            return [];
+
+            normalizados.sort((a, b) => {
+                const tA = a.fechaObj && !isNaN(a.fechaObj.getTime()) ? a.fechaObj.getTime() : -Infinity;
+                const tB = b.fechaObj && !isNaN(b.fechaObj.getTime()) ? b.fechaObj.getTime() : -Infinity;
+                return tB - tA;
+            });
+
+            return normalizados;
         }
 
         function poblarServicios(payloadCitas) {
             const select = document.getElementById('servicioSelect');
-            const registros = obtenerRegistrosCitas(payloadCitas);
+            const registros = obtenerRegistrosNormalizados(payloadCitas);
             const serviciosSet = new Set();
 
             for (const reg of registros) {
-                if (!reg || typeof reg !== 'object') continue;
-                const cons = reg.consultorio || reg.CONSULTORIO || "";
-                const limpio = String(cons).trim().toUpperCase();
-                if (limpio && limpio !== "-") {
-                    serviciosSet.add(limpio);
+                if (reg.consultorioTexto && reg.consultorioTexto !== "-") {
+                    serviciosSet.add(reg.consultorioTexto);
                 }
             }
 
-            select.innerHTML = '<option value="TODOS">TODOS</option>';
+            select.innerHTML = '<option value="TODOS" selected>TODOS</option>';
             Array.from(serviciosSet).sort().forEach(serv => {
                 const opt = document.createElement('option');
                 opt.value = serv;
@@ -265,67 +314,79 @@
                 select.appendChild(opt);
             });
 
-            select.disabled = false;
             select.value = "TODOS";
         }
 
         function extraerCitaMasActual(payloadCitas, servicioFiltro = "TODOS") {
-            const registros = obtenerRegistrosCitas(payloadCitas);
+            const registros = obtenerRegistrosNormalizados(payloadCitas);
             const filtroNormalizado = (servicioFiltro || "TODOS").trim().toUpperCase();
 
             const registrosFiltrados = filtroNormalizado === "TODOS"
                 ? registros
-                : registros.filter(reg => {
-                    if (!reg || typeof reg !== 'object') return false;
-                    const cons = String(reg.consultorio || reg.CONSULTORIO || "").trim().toUpperCase();
-                    return cons === filtroNormalizado;
-                });
+                : registros.filter(reg => reg.consultorioTexto === filtroNormalizado);
 
-            let mejorFechaObj = null;
-            let mejorFechaTexto = (filtroNormalizado === "TODOS" && payloadCitas && payloadCitas.fechaCitaCred)
-                ? formatearFecha(payloadCitas.fechaCitaCred)
-                : "-";
-            let mejorTurno = "-";
-            let mejorConsultorio = filtroNormalizado !== "TODOS" ? filtroNormalizado : "-";
-
-            for (const reg of registrosFiltrados) {
-                if (!reg || typeof reg !== 'object') continue;
-
-                const rawFecha = reg.fecha || reg.FECHA_CITA || reg.fechaCita || "";
-                const rawTurno = reg.turno || reg.TURNO || "";
-                const rawCons = reg.consultorio || reg.CONSULTORIO || "";
-
-                if (!rawFecha || String(rawFecha).trim() === "" || String(rawFecha).trim() === "-") continue;
-
-                const d = parseFechaOrden(rawFecha);
-                const fechaTexto = formatearFecha(rawFecha);
-                const turnoTexto = rawTurno && String(rawTurno).trim() !== "" ? String(rawTurno).trim().toUpperCase() : "-";
-                const consTexto = rawCons && String(rawCons).trim() !== "" ? String(rawCons).trim().toUpperCase() : "-";
-
-                if (d && !isNaN(d.getTime())) {
-                    if (!mejorFechaObj || d.getTime() >= mejorFechaObj.getTime()) {
-                        mejorFechaObj = d;
-                        mejorFechaTexto = fechaTexto;
-                        mejorTurno = turnoTexto;
-                        mejorConsultorio = consTexto;
-                    }
-                } else if (mejorFechaTexto === "-") {
-                    mejorFechaTexto = fechaTexto;
-                    mejorTurno = turnoTexto;
-                    mejorConsultorio = consTexto;
-                }
+            if (registrosFiltrados.length > 0) {
+                const masReciente = registrosFiltrados[0];
+                return {
+                    fecha: masReciente.fechaTexto,
+                    turno: masReciente.turnoTexto,
+                    consultorio: masReciente.consultorioTexto
+                };
             }
 
+            const fechaFallback = (filtroNormalizado === "TODOS" && payloadCitas && payloadCitas.fechaCitaCred)
+                ? formatearFecha(payloadCitas.fechaCitaCred)
+                : "-";
+
             return {
-                fecha: mejorFechaTexto,
-                turno: mejorTurno,
-                consultorio: mejorConsultorio
+                fecha: fechaFallback,
+                turno: "-",
+                consultorio: filtroNormalizado !== "TODOS" ? filtroNormalizado : "-"
             };
+        }
+
+        function renderizarTodosLosServicios(payloadCitas, servicioFiltro = "TODOS") {
+            const bloqueTodos = document.getElementById('bloqueTodosServicios');
+            const contenedor = document.getElementById('contenedorTodosServicios');
+            const registros = obtenerRegistrosNormalizados(payloadCitas);
+            const filtroNormalizado = (servicioFiltro || "TODOS").trim().toUpperCase();
+
+            const registrosFiltrados = filtroNormalizado === "TODOS"
+                ? registros
+                : registros.filter(reg => reg.consultorioTexto === filtroNormalizado);
+
+            if (registrosFiltrados.length === 0) {
+                contenedor.innerHTML = '<p class="sin-registros">No hay citas registradas para mostrar.</p>';
+                bloqueTodos.style.display = 'block';
+                return;
+            }
+
+            const filasHtml = registrosFiltrados.map(reg => `
+                <tr>
+                    <td><strong>${reg.consultorioTexto}</strong></td>
+                    <td>${reg.fechaTexto}</td>
+                    <td>${reg.turnoTexto}</td>
+                </tr>
+            `).join('');
+
+            contenedor.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Consultorio</th>
+                            <th>Fecha de Cita</th>
+                            <th>Turno</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filasHtml}</tbody>
+                </table>
+            `;
+            bloqueTodos.style.display = 'block';
         }
 
         function actualizarVistaCita() {
             if (!ultimoPayloadCitas) return;
-            const servicioSeleccionado = document.getElementById('servicioSelect').value;
+            const servicioSeleccionado = document.getElementById('servicioSelect').value || "TODOS";
             const ultimaCita = extraerCitaMasActual(ultimoPayloadCitas, servicioSeleccionado);
 
             document.getElementById('tituloCita').textContent = servicioSeleccionado === "TODOS"
@@ -335,6 +396,8 @@
             document.getElementById('citaTurno').textContent = ultimaCita.turno;
             document.getElementById('citaConsultorio').textContent = ultimaCita.consultorio;
             document.getElementById('bloqueCita').style.display = 'block';
+
+            renderizarTodosLosServicios(ultimoPayloadCitas, servicioSeleccionado);
         }
 
         async function consultarPacienteYCita() {
@@ -342,6 +405,7 @@
             const estado = document.getElementById('estadoMsg');
             const bloquePac = document.getElementById('bloquePaciente');
             const bloqueCita = document.getElementById('bloqueCita');
+            const bloqueTodos = document.getElementById('bloqueTodosServicios');
             const servicioSelect = document.getElementById('servicioSelect');
 
             if (dni.length !== 8) {
@@ -351,8 +415,9 @@
 
             bloquePac.style.display = 'none';
             bloqueCita.style.display = 'none';
-            servicioSelect.disabled = true;
-            servicioSelect.innerHTML = '<option value="TODOS">TODOS</option>';
+            bloqueTodos.style.display = 'none';
+            servicioSelect.innerHTML = '<option value="TODOS" selected>TODOS</option>';
+            servicioSelect.value = "TODOS";
             ultimoPayloadCitas = null;
             estado.textContent = "Consultando censo y citas...";
 
