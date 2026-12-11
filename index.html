@@ -214,7 +214,7 @@
         </div>
 
         <div id="bloqueTodosServicios" class="bloque">
-            <h2>Fechas de Todos los Servicios</h2>
+            <h2>Cita Más Actual por Servicio</h2>
             <div id="contenedorTodosServicios"></div>
         </div>
     </div>
@@ -295,12 +295,38 @@
             return normalizados;
         }
 
+        function obtenerUltimaCitaPorServicio(payloadCitas, servicioFiltro = "TODOS") {
+            const registros = obtenerRegistrosNormalizados(payloadCitas);
+            const filtroNormalizado = (servicioFiltro || "TODOS").trim().toUpperCase();
+
+            const mapaPorServicio = new Map();
+            for (const reg of registros) {
+                const clave = reg.consultorioTexto || "-";
+                if (!mapaPorServicio.has(clave)) {
+                    mapaPorServicio.set(clave, reg);
+                }
+            }
+
+            let listaUnica = Array.from(mapaPorServicio.values());
+            if (filtroNormalizado !== "TODOS") {
+                listaUnica = listaUnica.filter(reg => reg.consultorioTexto === filtroNormalizado);
+            }
+
+            listaUnica.sort((a, b) => {
+                const tA = a.fechaObj && !isNaN(a.fechaObj.getTime()) ? a.fechaObj.getTime() : -Infinity;
+                const tB = b.fechaObj && !isNaN(b.fechaObj.getTime()) ? b.fechaObj.getTime() : -Infinity;
+                return tB - tA;
+            });
+
+            return listaUnica;
+        }
+
         function poblarServicios(payloadCitas) {
             const select = document.getElementById('servicioSelect');
-            const registros = obtenerRegistrosNormalizados(payloadCitas);
+            const porServicio = obtenerUltimaCitaPorServicio(payloadCitas, "TODOS");
             const serviciosSet = new Set();
 
-            for (const reg of registros) {
+            for (const reg of porServicio) {
                 if (reg.consultorioTexto && reg.consultorioTexto !== "-") {
                     serviciosSet.add(reg.consultorioTexto);
                 }
@@ -318,15 +344,11 @@
         }
 
         function extraerCitaMasActual(payloadCitas, servicioFiltro = "TODOS") {
-            const registros = obtenerRegistrosNormalizados(payloadCitas);
+            const lista = obtenerUltimaCitaPorServicio(payloadCitas, servicioFiltro);
             const filtroNormalizado = (servicioFiltro || "TODOS").trim().toUpperCase();
 
-            const registrosFiltrados = filtroNormalizado === "TODOS"
-                ? registros
-                : registros.filter(reg => reg.consultorioTexto === filtroNormalizado);
-
-            if (registrosFiltrados.length > 0) {
-                const masReciente = registrosFiltrados[0];
+            if (lista.length > 0) {
+                const masReciente = lista[0];
                 return {
                     fecha: masReciente.fechaTexto,
                     turno: masReciente.turnoTexto,
@@ -348,12 +370,7 @@
         function renderizarTodosLosServicios(payloadCitas, servicioFiltro = "TODOS") {
             const bloqueTodos = document.getElementById('bloqueTodosServicios');
             const contenedor = document.getElementById('contenedorTodosServicios');
-            const registros = obtenerRegistrosNormalizados(payloadCitas);
-            const filtroNormalizado = (servicioFiltro || "TODOS").trim().toUpperCase();
-
-            const registrosFiltrados = filtroNormalizado === "TODOS"
-                ? registros
-                : registros.filter(reg => reg.consultorioTexto === filtroNormalizado);
+            const registrosFiltrados = obtenerUltimaCitaPorServicio(payloadCitas, servicioFiltro);
 
             if (registrosFiltrados.length === 0) {
                 contenedor.innerHTML = '<p class="sin-registros">No hay citas registradas para mostrar.</p>';
