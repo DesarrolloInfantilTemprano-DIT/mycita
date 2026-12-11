@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Consulta de Fecha y Turno de Cita</title>
+    <title>Consulta de Paciente y Cita Más Actual</title>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -17,7 +17,7 @@
         }
         .card {
             width: 100%;
-            max-width: 520px;
+            max-width: 640px;
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 12px;
@@ -27,116 +27,253 @@
             margin: 0 0 18px 0;
             font-size: 20px;
         }
-        .row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            margin-bottom: 14px;
-        }
-        .field {
+        .search-row {
             display: flex;
-            flex-direction: column;
-            gap: 6px;
+            gap: 10px;
+            margin-bottom: 18px;
         }
-        label {
-            font-size: 12px;
-            font-weight: bold;
-            color: #475569;
-        }
-        input, select, button {
+        input {
+            flex: 1;
             padding: 10px 12px;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-        input, select {
             border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #1e293b;
+            border-radius: 8px;
+            font-size: 15px;
         }
         button {
-            width: 100%;
+            padding: 10px 18px;
             border: none;
-            background: #4f46e5;
+            border-radius: 8px;
+            background: #2563eb;
             color: #ffffff;
             font-weight: bold;
+            font-size: 14px;
             cursor: pointer;
         }
         button:hover {
-            background: #4338ca;
+            background: #1d4ed8;
         }
-        .resultado {
-            margin-top: 18px;
-            padding: 14px;
-            border-radius: 8px;
-            background: #f1f5f9;
-            font-size: 14px;
-            line-height: 1.5;
+        .estado {
+            margin-bottom: 14px;
+            font-size: 13px;
+            color: #475569;
+            min-height: 18px;
+        }
+        .bloque {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 14px;
+            background: #f8fafc;
             display: none;
+        }
+        .bloque h2 {
+            margin: 0 0 12px 0;
+            font-size: 15px;
+            color: #0f172a;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 16px;
+        }
+        .dato-label {
+            font-size: 11px;
+            font-weight: bold;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+        .dato-valor {
+            font-size: 14px;
+            font-weight: bold;
+            color: #1e293b;
+            margin-top: 2px;
+        }
+        @media (max-width: 520px) {
+            .grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
     <div class="card">
-        <h1>Consulta de Fecha y Turno de Cita</h1>
+        <h1>Consulta por DNI: Datos y Última Cita</h1>
 
-        <div class="row">
-            <div class="field">
-                <label for="fechaCitaInput">FECHA CITA</label>
-                <input type="date" id="fechaCitaInput">
-            </div>
-            <div class="field">
-                <label for="turnoInput">TURNO</label>
-                <select id="turnoInput">
-                    <option value="MAÑANA">MAÑANA</option>
-                    <option value="TARDE">TARDE</option>
-                </select>
+        <div class="search-row">
+            <input type="text" id="dniInput" maxlength="8" placeholder="Ingrese DNI (8 dígitos)"
+                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)"
+                   onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+            <button type="button" onclick="consultarPacienteYCita()">Consultar</button>
+        </div>
+
+        <div id="estadoMsg" class="estado"></div>
+
+        <div id="bloquePaciente" class="bloque">
+            <h2>Datos Actuales del Paciente (Censo)</h2>
+            <div class="grid">
+                <div>
+                    <div class="dato-label">Nombre</div>
+                    <div id="pacNombre" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">DNI</div>
+                    <div id="pacDni" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">Fecha de Nacimiento</div>
+                    <div id="pacNac" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">Historia Clínica</div>
+                    <div id="pacHc" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">Celular</div>
+                    <div id="pacTel" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">Sector</div>
+                    <div id="pacSector" class="dato-valor">-</div>
+                </div>
             </div>
         </div>
 
-        <button type="button" onclick="consultarFechaYTurno()">Consultar Fecha y Turno</button>
-
-        <div id="resultadoBox" class="resultado"></div>
+        <div id="bloqueCita" class="bloque">
+            <h2>Cita Más Actual</h2>
+            <div class="grid">
+                <div>
+                    <div class="dato-label">Fecha de Cita</div>
+                    <div id="citaFecha" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">Turno</div>
+                    <div id="citaTurno" class="dato-valor">-</div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
         const SCRIPT_CITAS = 'https://script.google.com/macros/s/AKfycbwLOYe1VYgfQNRR9O0xeHXSAyUYnaXYbbcKBsDBGkoOYwfrD9X_lJfZzA7dvK_1LeSk/exec';
+        const SCRIPT_CENSO = 'https://script.google.com/macros/s/AKfycbzV4-amqK-0j0KkL5D1ukGwVOMdwdzVdlUd7hnaQT3RlBDM-61tTo6oAaiXn7kYtD4xZA/exec';
 
-        const aLatino = (fechaIso) => {
-            if (!fechaIso) return "";
-            const partes = fechaIso.split("-");
-            return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fechaIso;
-        };
+        function formatearFecha(valor) {
+            if (!valor || valor === '-') return "-";
+            if (!isNaN(valor) && Number(valor) > 30000 && Number(valor) < 60000) {
+                const d = new Date((Number(valor) - 25569) * 86400 * 1000);
+                return d.toLocaleDateString('es-PE', { timeZone: 'UTC' });
+            }
+            const s = String(valor).trim();
+            if (s.includes("T") || /^\d{4}-\d{2}-\d{2}/.test(s)) {
+                const d = new Date(s);
+                if (!isNaN(d.getTime())) {
+                    return d.toLocaleDateString('es-PE', { timeZone: 'UTC' });
+                }
+            }
+            return s;
+        }
 
-        async function consultarFechaYTurno() {
-            const fechaIso = document.getElementById('fechaCitaInput').value;
-            const turno = document.getElementById('turnoInput').value;
-            const box = document.getElementById('resultadoBox');
+        function parseFechaOrden(fechaValor) {
+            if (!fechaValor) return null;
+            if (!isNaN(fechaValor) && Number(fechaValor) > 30000) {
+                return new Date((Number(fechaValor) - 25569) * 86400 * 1000);
+            }
+            const s = String(fechaValor).trim();
+            const partes = s.includes('/') ? s.split('/') : (s.includes('-') ? s.split('-') : []);
+            if (partes.length === 3) {
+                if (s.includes('/')) {
+                    return new Date(Number(partes[2]), Number(partes[1]) - 1, Number(partes[0]));
+                }
+                if (partes[0].length === 4) {
+                    return new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+                }
+                return new Date(Number(partes[2]), Number(partes[1]) - 1, Number(partes[0]));
+            }
+            const d = new Date(s);
+            return isNaN(d.getTime()) ? null : d;
+        }
 
-            if (!fechaIso || !turno) {
-                box.style.display = 'block';
-                box.innerHTML = "Seleccione una <strong>FECHA CITA</strong> y un <strong>TURNO</strong>.";
+        function extraerCitaMasActual(payloadCitas) {
+            let registros = [];
+            if (Array.isArray(payloadCitas)) {
+                registros = payloadCitas;
+            } else if (payloadCitas && typeof payloadCitas === 'object') {
+                registros = payloadCitas.citas || payloadCitas.data || payloadCitas.registros || [payloadCitas];
+            }
+
+            let mejorFechaObj = null;
+            let mejorFechaTexto = "-";
+            let mejorTurno = "-";
+
+            for (const reg of registros) {
+                if (!reg || typeof reg !== 'object') continue;
+                const rawFecha = reg.FECHA_CITA || reg.fechaCita || reg.fecha_cita || reg.fechaCitaCred || reg.fecha || reg.J || "";
+                const rawTurno = reg.TURNO || reg.turno || reg.Turno || reg.K || "";
+
+                if (!rawFecha || String(rawFecha).trim() === "" || String(rawFecha).trim() === "-") continue;
+
+                const d = parseFechaOrden(rawFecha);
+                const fechaTexto = formatearFecha(rawFecha);
+                const turnoTexto = rawTurno && String(rawTurno).trim() !== "" ? String(rawTurno).trim() : "-";
+
+                if (d && !isNaN(d.getTime())) {
+                    if (!mejorFechaObj || d.getTime() >= mejorFechaObj.getTime()) {
+                        mejorFechaObj = d;
+                        mejorFechaTexto = fechaTexto;
+                        mejorTurno = turnoTexto;
+                    }
+                } else if (mejorFechaTexto === "-") {
+                    mejorFechaTexto = fechaTexto;
+                    mejorTurno = turnoTexto;
+                }
+            }
+
+            return { fecha: mejorFechaTexto, turno: mejorTurno };
+        }
+
+        async function consultarPacienteYCita() {
+            const dni = document.getElementById('dniInput').value.trim();
+            const estado = document.getElementById('estadoMsg');
+            const bloquePac = document.getElementById('bloquePaciente');
+            const bloqueCita = document.getElementById('bloqueCita');
+
+            if (dni.length !== 8) {
+                estado.textContent = "Ingrese un DNI válido de 8 dígitos.";
                 return;
             }
 
-            const fechaFormateada = aLatino(fechaIso);
-            box.style.display = 'block';
-            box.innerHTML = `Consultando cita para <strong>${fechaFormateada}</strong> en el turno <strong>${turno}</strong>...`;
+            bloquePac.style.display = 'none';
+            bloqueCita.style.display = 'none';
+            estado.textContent = "Consultando censo y citas...";
 
             try {
-                const url = `${SCRIPT_CITAS}?validarCupo=true&fecha=${encodeURIComponent(fechaFormateada)}&turno=${encodeURIComponent(turno)}`;
-                const res = await fetch(url);
-                const data = await res.json();
+                const [resCenso, resCitas] = await Promise.all([
+                    fetch(`${SCRIPT_CENSO}?action=buscar&dni=${encodeURIComponent(dni)}`, { redirect: "follow" }),
+                    fetch(`${SCRIPT_CITAS}?dni=${encodeURIComponent(dni)}`, { redirect: "follow" })
+                ]);
 
-                const ocupados = (data && data.ocupados !== undefined) ? data.ocupados : 0;
+                const dataCenso = await resCenso.json();
+                const dataCitas = await resCitas.json();
 
-                box.innerHTML = `
-                    <div><strong>Fecha de cita:</strong> ${fechaFormateada}</div>
-                    <div><strong>Turno:</strong> ${turno}</div>
-                    <div><strong>Citas registradas en fecha y turno:</strong> ${ocupados}</div>
-                `;
-            } catch (error) {
-                console.error(error);
-                box.innerHTML = `Error al consultar la fecha <strong>${fechaFormateada}</strong> y turno <strong>${turno}</strong>.`;
+                if (!dataCenso || dataCenso.status === "error") {
+                    estado.textContent = "Paciente no encontrado en el censo.";
+                } else {
+                    document.getElementById('pacNombre').textContent = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || dataCenso.B || "-";
+                    document.getElementById('pacDni').textContent = dataCenso.dni || dataCenso.DNI || dataCenso.A || dni;
+                    document.getElementById('pacNac').textContent = formatearFecha(dataCenso.fn || dataCenso.FECHA_NACIMIENTO || dataCenso.fechaNac || dataCenso.C);
+                    document.getElementById('pacHc').textContent = dataCenso.hclinica || dataCenso.HC || dataCenso.HCL || "-";
+                    document.getElementById('pacTel').textContent = dataCenso.telefono || dataCenso.CELULAR || dataCenso["TELFONO-1"] || "-";
+                    document.getElementById('pacSector').textContent = dataCenso.sector || dataCenso.SECTOR || "-";
+                    bloquePac.style.display = 'block';
+                }
+
+                const ultimaCita = extraerCitaMasActual(dataCitas);
+                document.getElementById('citaFecha').textContent = ultimaCita.fecha;
+                document.getElementById('citaTurno').textContent = ultimaCita.turno;
+                bloqueCita.style.display = 'block';
+
+                estado.textContent = "Consulta completada.";
+            } catch (err) {
+                console.error(err);
+                estado.textContent = "Error al consultar los servicios.";
             }
         }
     </script>
