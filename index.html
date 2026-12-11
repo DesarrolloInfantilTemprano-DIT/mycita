@@ -242,11 +242,24 @@
         let ultimoPayloadCitas = null;
         let celularCensoDestino = "";
         let nombrePacienteActual = "-";
+        let tieneGeoreferencia = false;
 
         function limpiarCelular(valor) {
             if (!valor) return "";
             const soloDigitos = String(valor).replace(/\D/g, "");
             return soloDigitos.length >= 9 ? soloDigitos.slice(-9) : "";
+        }
+
+        function validarGeoreferenciaCenso(dataCenso) {
+            if (!dataCenso || typeof dataCenso !== 'object') return false;
+            const rawGeo =
+                dataCenso.georeferencia ??
+                dataCenso.GEOREFERENCIA ??
+                dataCenso.L ??
+                dataCenso.l ??
+                "";
+            const limpio = String(rawGeo).trim();
+            return limpio !== "" && limpio !== "-" && limpio.toUpperCase() !== "NULL" && limpio.toUpperCase() !== "UNDEFINED";
         }
 
         function extraerSoloNombres(nombreCompleto) {
@@ -440,9 +453,9 @@
             const bloqueWa = document.getElementById('bloqueWhatsapp');
             const btnWa = document.getElementById('btnEnviarWhatsapp');
 
-            if (!celularCensoDestino) {
+            if (!celularCensoDestino || !tieneGeoreferencia) {
                 bloqueWa.style.display = 'none';
-                return;
+                return "";
             }
 
             const detalleServicios = listaServicios.length > 0
@@ -468,7 +481,7 @@
         }
 
         function actualizarVistaCita(abrirWhatsapp = false) {
-            if (!ultimoPayloadCitas) return;
+            if (!ultimoPayloadCitas || !tieneGeoreferencia) return;
             const servicioSeleccionado = document.getElementById('servicioSelect').value || "TODOS";
             const ultimaCita = extraerCitaMasActual(ultimoPayloadCitas, servicioSeleccionado);
             const listaServicios = obtenerUltimaCitaPorServicio(ultimoPayloadCitas, servicioSeleccionado);
@@ -521,7 +534,8 @@
             servicioSelect.value = "TODOS";
             ultimoPayloadCitas = null;
             celularCensoDestino = "";
-            estado.textContent = "Validando celular y consultando citas...";
+            tieneGeoreferencia = false;
+            estado.textContent = "Validando celular, georreferencia y consultando citas...";
 
             try {
                 const resCenso = await fetch(`${SCRIPT_CENSO}?action=buscar&dni=${encodeURIComponent(dni)}`, { redirect: "follow" });
@@ -549,16 +563,22 @@
                     return;
                 }
 
-                // Se envía siempre al celular registrado en el censo (el coincidente o el principal)
-                celularCensoDestino = telefonosCenso.includes(celularIngresado) ? celularIngresado : telefonosCenso[0];
-
-                const resCitas = await fetch(`${SCRIPT_CITAS}?dni=${encodeURIComponent(dni)}`, { redirect: "follow" });
-                const dataCitas = await resCitas.json();
-
                 const nombreCrudo = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || "-";
                 nombrePacienteActual = extraerSoloNombres(nombreCrudo);
                 document.getElementById('pacNombre').textContent = nombrePacienteActual;
                 bloquePac.style.display = 'block';
+
+                tieneGeoreferencia = validarGeoreferenciaCenso(dataCenso);
+                if (!tieneGeoreferencia) {
+                    estado.classList.add('error');
+                    estado.textContent = "El paciente no tiene georreferencia registrada en el censo. No se muestran los datos de la cita.";
+                    return;
+                }
+
+                celularCensoDestino = telefonosCenso.includes(celularIngresado) ? celularIngresado : telefonosCenso[0];
+
+                const resCitas = await fetch(`${SCRIPT_CITAS}?dni=${encodeURIComponent(dni)}`, { redirect: "follow" });
+                const dataCitas = await resCitas.json();
 
                 ultimoPayloadCitas = dataCitas;
                 poblarServicios(dataCitas);
