@@ -90,11 +90,6 @@
             font-size: 15px;
             color: #0f172a;
         }
-        .grid-paciente {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px 16px;
-        }
         .grid-cita {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -141,7 +136,7 @@
             margin: 0;
         }
         @media (max-width: 560px) {
-            .grid-paciente, .grid-cita { grid-template-columns: 1fr; }
+            .grid-cita { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -167,31 +162,9 @@
 
         <div id="bloquePaciente" class="bloque">
             <h2>Datos Actuales del Paciente (Censo)</h2>
-            <div class="grid-paciente">
-                <div>
-                    <div class="dato-label">Nombre</div>
-                    <div id="pacNombre" class="dato-valor">-</div>
-                </div>
-                <div>
-                    <div class="dato-label">DNI</div>
-                    <div id="pacDni" class="dato-valor">-</div>
-                </div>
-                <div>
-                    <div class="dato-label">Fecha de Nacimiento</div>
-                    <div id="pacNac" class="dato-valor">-</div>
-                </div>
-                <div>
-                    <div class="dato-label">Historia Clínica</div>
-                    <div id="pacHc" class="dato-valor">-</div>
-                </div>
-                <div>
-                    <div class="dato-label">Celular</div>
-                    <div id="pacTel" class="dato-valor">-</div>
-                </div>
-                <div>
-                    <div class="dato-label">Sector</div>
-                    <div id="pacSector" class="dato-valor">-</div>
-                </div>
+            <div>
+                <div class="dato-label">Nombre</div>
+                <div id="pacNombre" class="dato-valor">-</div>
             </div>
         </div>
 
@@ -224,6 +197,17 @@
         const SCRIPT_CENSO = 'https://script.google.com/macros/s/AKfycbzV4-amqK-0j0KkL5D1ukGwVOMdwdzVdlUd7hnaQT3RlBDM-61tTo6oAaiXn7kYtD4xZA/exec';
 
         let ultimoPayloadCitas = null;
+
+        function extraerSoloNombres(nombreCompleto) {
+            if (!nombreCompleto || String(nombreCompleto).trim() === "" || String(nombreCompleto).trim() === "-") {
+                return "-";
+            }
+            const partes = String(nombreCompleto).trim().split(/\s+/);
+            if (partes.length > 2) {
+                return partes.slice(2).join(" ");
+            }
+            return partes.join(" ");
+        }
 
         function formatearFecha(valor) {
             if (!valor || valor === '-') return "-";
@@ -450,12 +434,8 @@
                 if (!dataCenso || dataCenso.status === "error") {
                     estado.textContent = "Paciente no encontrado en el censo.";
                 } else {
-                    document.getElementById('pacNombre').textContent = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || "-";
-                    document.getElementById('pacDni').textContent = dataCenso.dni || dataCenso.DNI || dni;
-                    document.getElementById('pacNac').textContent = formatearFecha(dataCenso.fn || dataCenso.FECHA_NACIMIENTO || dataCenso.fechaNac);
-                    document.getElementById('pacHc').textContent = dataCenso.hclinica || dataCenso.HC || dataCenso.HCL || "-";
-                    document.getElementById('pacTel').textContent = dataCenso.telefono || dataCenso.CELULAR || dataCenso["TELFONO-1"] || "-";
-                    document.getElementById('pacSector').textContent = dataCenso.sector || dataCenso.SECTOR || "-";
+                    const nombreCrudo = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || "-";
+                    document.getElementById('pacNombre').textContent = extraerSoloNombres(nombreCrudo);
                     bloquePac.style.display = 'block';
                 }
 
