@@ -17,7 +17,7 @@
         }
         .card {
             width: 100%;
-            max-width: 640px;
+            max-width: 680px;
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 12px;
@@ -71,9 +71,14 @@
             font-size: 15px;
             color: #0f172a;
         }
-        .grid {
+        .grid-paciente {
             display: grid;
             grid-template-columns: 1fr 1fr;
+            gap: 10px 16px;
+        }
+        .grid-cita {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
             gap: 10px 16px;
         }
         .dato-label {
@@ -88,8 +93,8 @@
             color: #1e293b;
             margin-top: 2px;
         }
-        @media (max-width: 520px) {
-            .grid { grid-template-columns: 1fr; }
+        @media (max-width: 560px) {
+            .grid-paciente, .grid-cita { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -108,7 +113,7 @@
 
         <div id="bloquePaciente" class="bloque">
             <h2>Datos Actuales del Paciente (Censo)</h2>
-            <div class="grid">
+            <div class="grid-paciente">
                 <div>
                     <div class="dato-label">Nombre</div>
                     <div id="pacNombre" class="dato-valor">-</div>
@@ -138,7 +143,7 @@
 
         <div id="bloqueCita" class="bloque">
             <h2>Cita Más Actual</h2>
-            <div class="grid">
+            <div class="grid-cita">
                 <div>
                     <div class="dato-label">Fecha de Cita</div>
                     <div id="citaFecha" class="dato-valor">-</div>
@@ -146,6 +151,10 @@
                 <div>
                     <div class="dato-label">Turno</div>
                     <div id="citaTurno" class="dato-valor">-</div>
+                </div>
+                <div>
+                    <div class="dato-label">Consultorio</div>
+                    <div id="citaConsultorio" class="dato-valor">-</div>
                 </div>
             </div>
         </div>
@@ -173,10 +182,7 @@
 
         function parseFechaOrden(fechaValor) {
             if (!fechaValor) return null;
-            if (!isNaN(fechaValor) && Number(fechaValor) > 30000) {
-                return new Date((Number(fechaValor) - 25569) * 86400 * 1000);
-            }
-            const s = String(fechaValor).trim();
+            const s = String(fechaValor).replace(/'/g, "").trim();
             const partes = s.includes('/') ? s.split('/') : (s.includes('-') ? s.split('-') : []);
             if (partes.length === 3) {
                 if (s.includes('/')) {
@@ -192,41 +198,54 @@
         }
 
         function extraerCitaMasActual(payloadCitas) {
+            // Tu Apps Script devuelve: { encontrado, fechaCitaCred, historial: [{ fecha, turno, consultorio }] }
             let registros = [];
-            if (Array.isArray(payloadCitas)) {
+            if (payloadCitas && Array.isArray(payloadCitas.historial) && payloadCitas.historial.length > 0) {
+                registros = payloadCitas.historial;
+            } else if (Array.isArray(payloadCitas)) {
                 registros = payloadCitas;
-            } else if (payloadCitas && typeof payloadCitas === 'object') {
-                registros = payloadCitas.citas || payloadCitas.data || payloadCitas.registros || [payloadCitas];
+            } else if (payloadCitas && Array.isArray(payloadCitas.data)) {
+                registros = payloadCitas.data;
             }
 
             let mejorFechaObj = null;
-            let mejorFechaTexto = "-";
+            let mejorFechaTexto = (payloadCitas && payloadCitas.fechaCitaCred) ? formatearFecha(payloadCitas.fechaCitaCred) : "-";
             let mejorTurno = "-";
+            let mejorConsultorio = "-";
 
             for (const reg of registros) {
                 if (!reg || typeof reg !== 'object') continue;
-                const rawFecha = reg.FECHA_CITA || reg.fechaCita || reg.fecha_cita || reg.fechaCitaCred || reg.fecha || reg.J || "";
-                const rawTurno = reg.TURNO || reg.turno || reg.Turno || reg.K || "";
+
+                const rawFecha = reg.fecha || reg.FECHA_CITA || reg.fechaCita || "";
+                const rawTurno = reg.turno || reg.TURNO || "";
+                const rawCons = reg.consultorio || reg.CONSULTORIO || "";
 
                 if (!rawFecha || String(rawFecha).trim() === "" || String(rawFecha).trim() === "-") continue;
 
                 const d = parseFechaOrden(rawFecha);
                 const fechaTexto = formatearFecha(rawFecha);
-                const turnoTexto = rawTurno && String(rawTurno).trim() !== "" ? String(rawTurno).trim() : "-";
+                const turnoTexto = rawTurno && String(rawTurno).trim() !== "" ? String(rawTurno).trim().toUpperCase() : "-";
+                const consTexto = rawCons && String(rawCons).trim() !== "" ? String(rawCons).trim().toUpperCase() : "-";
 
                 if (d && !isNaN(d.getTime())) {
                     if (!mejorFechaObj || d.getTime() >= mejorFechaObj.getTime()) {
                         mejorFechaObj = d;
                         mejorFechaTexto = fechaTexto;
                         mejorTurno = turnoTexto;
+                        mejorConsultorio = consTexto;
                     }
                 } else if (mejorFechaTexto === "-") {
                     mejorFechaTexto = fechaTexto;
                     mejorTurno = turnoTexto;
+                    mejorConsultorio = consTexto;
                 }
             }
 
-            return { fecha: mejorFechaTexto, turno: mejorTurno };
+            return {
+                fecha: mejorFechaTexto,
+                turno: mejorTurno,
+                consultorio: mejorConsultorio
+            };
         }
 
         async function consultarPacienteYCita() {
@@ -256,9 +275,9 @@
                 if (!dataCenso || dataCenso.status === "error") {
                     estado.textContent = "Paciente no encontrado en el censo.";
                 } else {
-                    document.getElementById('pacNombre').textContent = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || dataCenso.B || "-";
-                    document.getElementById('pacDni').textContent = dataCenso.dni || dataCenso.DNI || dataCenso.A || dni;
-                    document.getElementById('pacNac').textContent = formatearFecha(dataCenso.fn || dataCenso.FECHA_NACIMIENTO || dataCenso.fechaNac || dataCenso.C);
+                    document.getElementById('pacNombre').textContent = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || "-";
+                    document.getElementById('pacDni').textContent = dataCenso.dni || dataCenso.DNI || dni;
+                    document.getElementById('pacNac').textContent = formatearFecha(dataCenso.fn || dataCenso.FECHA_NACIMIENTO || dataCenso.fechaNac);
                     document.getElementById('pacHc').textContent = dataCenso.hclinica || dataCenso.HC || dataCenso.HCL || "-";
                     document.getElementById('pacTel').textContent = dataCenso.telefono || dataCenso.CELULAR || dataCenso["TELFONO-1"] || "-";
                     document.getElementById('pacSector').textContent = dataCenso.sector || dataCenso.SECTOR || "-";
@@ -268,6 +287,7 @@
                 const ultimaCita = extraerCitaMasActual(dataCitas);
                 document.getElementById('citaFecha').textContent = ultimaCita.fecha;
                 document.getElementById('citaTurno').textContent = ultimaCita.turno;
+                document.getElementById('citaConsultorio').textContent = ultimaCita.consultorio;
                 bloqueCita.style.display = 'block';
 
                 estado.textContent = "Consulta completada.";
