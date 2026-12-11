@@ -3,241 +3,498 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Consulta de Paciente y Última Cita por Servicio</title>
+    <title>Mi Cita al Día</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; }
+        :root {
+            --bg-top: #eef4ff;
+            --bg-bottom: #f8fafc;
+            --card-bg: rgba(255, 255, 255, 0.94);
+            --ink-main: #0f172a;
+            --ink-muted: #64748b;
+            --brand-1: #4f46e5;
+            --brand-2: #06b6d4;
+            --accent-warm: #f59e0b;
+            --accent-rose: #f43f5e;
+            --wa-1: #16a34a;
+            --wa-2: #10b981;
+            --border-soft: #e2e8f0;
+            --shadow-card: 0 20px 50px -12px rgba(79, 70, 229, 0.14), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: Arial, sans-serif;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             margin: 0;
-            padding: 24px;
-            background: #f8fafc;
-            color: #1e293b;
+            padding: 28px 16px 48px;
+            min-height: 100vh;
+            color: var(--ink-main);
+            background:
+                radial-gradient(circle at 12% 10%, rgba(79, 70, 229, 0.13) 0%, transparent 42%),
+                radial-gradient(circle at 88% 15%, rgba(6, 182, 212, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 80% 88%, rgba(245, 158, 11, 0.12) 0%, transparent 42%),
+                linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
             display: flex;
             justify-content: center;
+            align-items: flex-start;
         }
-        .card {
+
+        .shell {
             width: 100%;
-            max-width: 680px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 24px;
+            max-width: 720px;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            border-radius: 28px;
+            padding: 32px 28px;
+            box-shadow: var(--shadow-card);
+            animation: aparecer 0.4s ease-out;
         }
+
+        @keyframes aparecer {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 26px;
+        }
+
+        .pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(90deg, rgba(79, 70, 229, 0.1), rgba(6, 182, 212, 0.12));
+            color: var(--brand-1);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            padding: 6px 14px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+
         h1 {
-            margin: 0 0 18px 0;
-            font-size: 20px;
+            margin: 0;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #0f172a 0%, #4f46e5 65%, #0891b2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
+
+        .subtitulo {
+            margin: 8px auto 0;
+            max-width: 500px;
+            font-size: 14px;
+            color: var(--ink-muted);
+            line-height: 1.5;
+        }
+
+        .search-panel {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.05);
+            margin-bottom: 18px;
+        }
+
         .search-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr auto;
-            gap: 10px;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
             margin-bottom: 14px;
-            align-items: end;
         }
+
         .field-group {
             display: flex;
             flex-direction: column;
             gap: 6px;
         }
-        .service-row {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-bottom: 16px;
-        }
+
         label {
             font-size: 11px;
-            font-weight: bold;
-            color: #64748b;
+            font-weight: 700;
+            color: #475569;
             text-transform: uppercase;
+            letter-spacing: 0.05em;
         }
-        input, select {
+
+        input, select, textarea {
             width: 100%;
-            padding: 10px 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
+            padding: 12px 14px;
+            border: 1.5px solid #dbe4f0;
+            border-radius: 14px;
+            font-family: inherit;
             font-size: 14px;
+            font-weight: 500;
+            color: var(--ink-main);
+            background: #f8fafc;
+            transition: all 0.2s ease;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
             background: #ffffff;
-            color: #1e293b;
+            border-color: var(--brand-1);
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
         }
-        button {
-            padding: 10px 18px;
+
+        textarea {
+            resize: vertical;
+            min-height: 76px;
+        }
+
+        .service-row {
+            margin-bottom: 16px;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 14px 22px;
             border: none;
-            border-radius: 8px;
-            background: #2563eb;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--brand-1) 0%, #6366f1 55%, var(--brand-2) 100%);
             color: #ffffff;
-            font-weight: bold;
-            font-size: 14px;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
             cursor: pointer;
-            white-space: nowrap;
-            height: 40px;
+            box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.45);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
         }
-        button:hover {
-            background: #1d4ed8;
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 28px -8px rgba(79, 70, 229, 0.55);
+            filter: brightness(1.03);
         }
+
+        .btn-primary:active {
+            transform: translateY(0) scale(0.99);
+        }
+
         .btn-whatsapp {
+            width: 100%;
+            padding: 14px 22px;
+            border: none;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--wa-1) 0%, var(--wa-2) 100%);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            text-decoration: none;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            width: 100%;
-            padding: 12px 18px;
-            border-radius: 8px;
-            background: #16a34a;
-            color: #ffffff;
-            font-weight: bold;
-            font-size: 14px;
-            text-decoration: none;
-            margin-top: 6px;
+            gap: 10px;
+            cursor: pointer;
+            box-shadow: 0 12px 24px -8px rgba(22, 163, 74, 0.45);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
         }
+
         .btn-whatsapp:hover {
-            background: #15803d;
+            transform: translateY(-2px);
+            box-shadow: 0 16px 28px -8px rgba(22, 163, 74, 0.55);
+            filter: brightness(1.03);
         }
+
+        .btn-whatsapp:active {
+            transform: translateY(0) scale(0.99);
+        }
+
         .estado {
-            margin-bottom: 14px;
+            margin: 12px 2px 16px;
             font-size: 13px;
-            color: #475569;
-            min-height: 18px;
+            font-weight: 600;
+            color: var(--brand-1);
+            min-height: 20px;
         }
+
         .estado.error {
-            color: #dc2626;
-            font-weight: bold;
+            color: #e11d48;
         }
+
         .bloque {
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 14px;
-            background: #f8fafc;
+            border: 1px solid var(--border-soft);
+            border-radius: 22px;
+            padding: 20px;
+            margin-bottom: 16px;
+            background: #ffffff;
+            box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.06);
             display: none;
+            animation: aparecer 0.3s ease-out;
         }
+
         .bloque h2 {
-            margin: 0 0 12px 0;
+            margin: 0 0 14px 0;
             font-size: 15px;
-            color: #0f172a;
+            font-weight: 800;
+            color: var(--ink-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
+
+        .bloque-paciente {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.05) 0%, rgba(6, 182, 212, 0.06) 100%);
+            border-color: rgba(79, 70, 229, 0.18);
+        }
+
+        .dato-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .dato-valor {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--ink-main);
+            margin-top: 4px;
+        }
+
         .grid-cita {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 10px 16px;
+            gap: 12px;
         }
-        .dato-label {
-            font-size: 11px;
-            font-weight: bold;
-            color: #64748b;
-            text-transform: uppercase;
+
+        .chip-cita {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 14px;
         }
-        .dato-valor {
-            font-size: 14px;
-            font-weight: bold;
-            color: #1e293b;
-            margin-top: 2px;
+
+        .chip-cita .dato-valor {
+            font-size: 16px;
+            color: var(--brand-1);
         }
+
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 14px;
+            border: 1px solid #e2e8f0;
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
             background: #ffffff;
-            border-radius: 8px;
-            overflow: hidden;
             font-size: 13px;
         }
+
         th, td {
-            padding: 9px 12px;
+            padding: 11px 14px;
             text-align: left;
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid #eef2f6;
         }
+
         th {
             background: #f1f5f9;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 800;
             color: #475569;
             text-transform: uppercase;
+            letter-spacing: 0.04em;
         }
+
         tr:last-child td {
             border-bottom: none;
         }
+
         .sin-registros {
             font-size: 13px;
-            color: #64748b;
+            color: var(--ink-muted);
             margin: 0;
         }
+
+        /* Tarjeta de actualización los días viernes + formulario WhatsApp */
+        .bloque-viernes {
+            background: linear-gradient(135deg, #fffbeb 0%, #fff1f2 100%);
+            border: 1.5px solid #fde68a;
+        }
+
+        .aviso-viernes {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            background: #ffffff;
+            border: 1px solid #fcd34d;
+            border-radius: 16px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            color: #92400e;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+
+        .aviso-icono {
+            font-size: 22px;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .nota-destino {
+            margin: 10px 0 0;
+            text-align: center;
+            font-size: 12px;
+            color: var(--ink-muted);
+            font-weight: 600;
+        }
+
         @media (max-width: 600px) {
-            .search-grid { grid-template-columns: 1fr; }
-            .grid-cita { grid-template-columns: 1fr; }
+            .shell {
+                padding: 22px 16px;
+                border-radius: 22px;
+            }
+            h1 {
+                font-size: 23px;
+            }
+            .search-grid {
+                grid-template-columns: 1fr;
+            }
+            .grid-cita {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="card">
-        <h1>Consulta por DNI: Datos y Última Cita</h1>
+    <main class="shell">
+        <header class="hero">
+            <div class="pill-badge">✨ Consulta Rápida y Amigable</div>
+            <h1>Revisa Tu Próxima Cita</h1>
+            <p class="subtitulo">Ingresa el DNI y el celular registrado para ver la fecha, el turno y el consultorio al instante.</p>
+        </header>
 
-        <div class="search-grid">
-            <div class="field-group">
-                <label for="dniInput">DNI del Paciente</label>
-                <input type="text" id="dniInput" maxlength="8" placeholder="8 dígitos"
-                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)"
-                       onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+        <section class="search-panel">
+            <div class="search-grid">
+                <div class="field-group">
+                    <label for="dniInput">DNI del Paciente</label>
+                    <input type="text" id="dniInput" maxlength="8" placeholder="Ej. 94568395"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)"
+                           onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+                </div>
+                <div class="field-group">
+                    <label for="celularInput">Celular Registrado</label>
+                    <input type="tel" id="celularInput" maxlength="9" placeholder="Ej. 992221633"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9)"
+                           onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+                </div>
             </div>
-            <div class="field-group">
-                <label for="celularInput">Celular Registrado</label>
-                <input type="tel" id="celularInput" maxlength="9" placeholder="9 dígitos"
-                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9)"
-                       onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
-            </div>
-            <button type="button" onclick="consultarPacienteYCita()">Consultar</button>
-        </div>
 
-        <div class="service-row">
-            <label for="servicioSelect">Servicio / Consultorio</label>
-            <select id="servicioSelect" onchange="actualizarVistaCita()">
-                <option value="TODOS" selected>TODOS</option>
-            </select>
-        </div>
+            <div class="field-group service-row">
+                <label for="servicioSelect">Servicio / Consultorio</label>
+                <select id="servicioSelect" onchange="actualizarVistaCita()">
+                    <option value="TODOS" selected>TODOS</option>
+                </select>
+            </div>
+
+            <button type="button" class="btn-primary" onclick="consultarPacienteYCita()">
+                🚀 Consultar Mi Cita
+            </button>
+        </section>
 
         <div id="estadoMsg" class="estado"></div>
 
-        <div id="bloquePaciente" class="bloque">
-            <h2>Datos Actuales del Paciente (Censo)</h2>
-            <div>
-                <div class="dato-label">Nombre</div>
-                <div id="pacNombre" class="dato-valor">-</div>
-            </div>
-        </div>
+        <section id="bloquePaciente" class="bloque bloque-paciente">
+            <h2>👋 Hola,</h2>
+            <div id="pacNombre" class="dato-valor">-</div>
+        </section>
 
-        <div id="bloqueCita" class="bloque">
-            <h2 id="tituloCita">Cita Más Actual</h2>
+        <section id="bloqueCita" class="bloque">
+            <h2 id="tituloCita">🗓️ Cita Más Actual</h2>
             <div class="grid-cita">
-                <div>
+                <div class="chip-cita">
                     <div class="dato-label">Fecha de Cita</div>
                     <div id="citaFecha" class="dato-valor">-</div>
                 </div>
-                <div>
+                <div class="chip-cita">
                     <div class="dato-label">Turno</div>
                     <div id="citaTurno" class="dato-valor">-</div>
                 </div>
-                <div>
+                <div class="chip-cita">
                     <div class="dato-label">Consultorio</div>
                     <div id="citaConsultorio" class="dato-valor">-</div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div id="bloqueTodosServicios" class="bloque">
-            <h2>Cita Más Actual por Servicio</h2>
+        <section id="bloqueTodosServicios" class="bloque">
+            <h2>🏥 Cita Más Actual por Servicio</h2>
             <div id="contenedorTodosServicios"></div>
-        </div>
+        </section>
 
-        <div id="bloqueWhatsapp" class="bloque">
-            <h2>Envío por WhatsApp al Celular del Censo</h2>
+        <section id="bloqueWhatsapp" class="bloque">
+            <h2>📲 Enviar Resumen a Tu WhatsApp</h2>
             <a id="btnEnviarWhatsapp" class="btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">
-                Enviar resultados por WhatsApp
+                💬 Enviar Resultados por WhatsApp
             </a>
-        </div>
-    </div>
+        </section>
+
+        <section id="bloqueActualizacionViernes" class="bloque bloque-viernes">
+            <div class="aviso-viernes">
+                <span class="aviso-icono">🗓️</span>
+                <div id="mensajeViernes">
+                    Los datos se pueden actualizar los <strong>días viernes</strong>. Completa el formulario de abajo y envíalo por WhatsApp para que el próximo viernes puedan actualizar tus datos.
+                </div>
+            </div>
+
+            <h2>📝 Solicitar Actualización de Datos</h2>
+            <form id="formActualizacion" onsubmit="enviarSolicitudViernes(event)">
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="familiaDnisInput">DNI de cada uno de los integrantes de familia</label>
+                        <textarea id="familiaDnisInput" required placeholder="Ej. Titular: 12345678, Mamá/Papá: 87654321, Niño/a: 94568395"></textarea>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="waActivoInput">Número de celular activo en WhatsApp</label>
+                        <input type="tel" id="waActivoInput" maxlength="9" required placeholder="Ej. 956113989"
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9)">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="ubicacionActualInput">Ubicación actual</label>
+                        <input type="text" id="ubicacionActualInput" required placeholder="Ej. Sector, calle, manzana o referencia actual">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-whatsapp">
+                    💬 Enviar al WhatsApp 956113989
+                </button>
+                <p class="nota-destino">Se abrirá WhatsApp con tu mensaje listo para enviar al <strong>956113989</strong>.</p>
+            </form>
+        </section>
+    </main>
 
     <script>
         const SCRIPT_CITAS = 'https://script.google.com/macros/s/AKfycbwLOYe1VYgfQNRR9O0xeHXSAyUYnaXYbbcKBsDBGkoOYwfrD9X_lJfZzA7dvK_1LeSk/exec';
         const SCRIPT_CENSO = 'https://script.google.com/macros/s/AKfycbzV4-amqK-0j0KkL5D1ukGwVOMdwdzVdlUd7hnaQT3RlBDM-61tTo6oAaiXn7kYtD4xZA/exec';
+        const WHATSAPP_ACTUALIZACION = '51956113989';
 
         let ultimoPayloadCitas = null;
         let celularCensoDestino = "";
@@ -435,16 +692,18 @@
             `).join('');
 
             contenedor.innerHTML = `
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Consultorio</th>
-                            <th>Fecha de Cita</th>
-                            <th>Turno</th>
-                        </tr>
-                    </thead>
-                    <tbody>${filasHtml}</tbody>
-                </table>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Consultorio</th>
+                                <th>Fecha de Cita</th>
+                                <th>Turno</th>
+                            </tr>
+                        </thead>
+                        <tbody>${filasHtml}</tbody>
+                    </table>
+                </div>
             `;
             bloqueTodos.style.display = 'block';
         }
@@ -480,6 +739,60 @@
             return urlWa;
         }
 
+        function mostrarBloqueActualizacionViernes(motivoTexto) {
+            const bloqueViernes = document.getElementById('bloqueActualizacionViernes');
+            const mensajeViernes = document.getElementById('mensajeViernes');
+            const celConsulta = document.getElementById('celularInput').value.trim();
+
+            if (celConsulta.length === 9 && !document.getElementById('waActivoInput').value.trim()) {
+                document.getElementById('waActivoInput').value = celConsulta;
+            }
+
+            mensajeViernes.innerHTML = `${motivoTexto} Recuerda que puedes actualizar tus datos los <strong>días viernes</strong>. Completa el formulario y envíalo por WhatsApp para que el próximo viernes puedan actualizar tus datos.`;
+            bloqueViernes.style.display = 'block';
+        }
+
+        function enviarSolicitudViernes(event) {
+            event.preventDefault();
+
+            const familiaDnis = document.getElementById('familiaDnisInput').value.trim();
+            const waActivo = limpiarCelular(document.getElementById('waActivoInput').value.trim());
+            const ubicacionActual = document.getElementById('ubicacionActualInput').value.trim();
+            const estado = document.getElementById('estadoMsg');
+
+            estado.classList.remove('error');
+
+            if (!familiaDnis) {
+                estado.classList.add('error');
+                estado.textContent = "Ingresa los números de DNI de los integrantes de familia.";
+                return;
+            }
+
+            if (waActivo.length !== 9) {
+                estado.classList.add('error');
+                estado.textContent = "Ingresa un número de celular activo en WhatsApp de 9 dígitos.";
+                return;
+            }
+
+            if (!ubicacionActual) {
+                estado.classList.add('error');
+                estado.textContent = "Ingresa tu ubicación actual.";
+                return;
+            }
+
+            const textoMensaje = [
+                `En este mensaje le envío los numero de dni de cada uno de los integrande de familia, un número de ceular activo en whatsapp y la ubicación actual, para que el proximo viernes me lo pueda actualizar mis datos.`,
+                ``,
+                `• DNI integrantes de familia: ${familiaDnis}`,
+                `• Celular activo en WhatsApp: ${waActivo}`,
+                `• Ubicación actual: ${ubicacionActual}`
+            ].join('\n');
+
+            const urlWa = `https://wa.me/${WHATSAPP_ACTUALIZACION}?text=${encodeURIComponent(textoMensaje)}`;
+            window.open(urlWa, '_blank', 'noopener,noreferrer');
+            estado.textContent = "Mensaje preparado para enviarse por WhatsApp al 956113989.";
+        }
+
         function actualizarVistaCita(abrirWhatsapp = false) {
             if (!ultimoPayloadCitas || !tieneGeoreferencia) return;
             const servicioSeleccionado = document.getElementById('servicioSelect').value || "TODOS";
@@ -487,8 +800,8 @@
             const listaServicios = obtenerUltimaCitaPorServicio(ultimoPayloadCitas, servicioSeleccionado);
 
             document.getElementById('tituloCita').textContent = servicioSeleccionado === "TODOS"
-                ? "Cita Más Actual"
-                : `Cita Más Actual (${servicioSeleccionado})`;
+                ? "🗓️ Cita Más Actual"
+                : `🗓️ Cita Más Actual (${servicioSeleccionado})`;
             document.getElementById('citaFecha').textContent = ultimaCita.fecha;
             document.getElementById('citaTurno').textContent = ultimaCita.turno;
             document.getElementById('citaConsultorio').textContent = ultimaCita.consultorio;
@@ -510,19 +823,20 @@
             const bloqueCita = document.getElementById('bloqueCita');
             const bloqueTodos = document.getElementById('bloqueTodosServicios');
             const bloqueWa = document.getElementById('bloqueWhatsapp');
+            const bloqueViernes = document.getElementById('bloqueActualizacionViernes');
             const servicioSelect = document.getElementById('servicioSelect');
 
             estado.classList.remove('error');
 
             if (dni.length !== 8) {
                 estado.classList.add('error');
-                estado.textContent = "Ingrese un DNI válido de 8 dígitos.";
+                estado.textContent = "Ingresa un DNI válido de 8 dígitos.";
                 return;
             }
 
             if (celularIngresado.length !== 9) {
                 estado.classList.add('error');
-                estado.textContent = "Ingrese un número de celular válido de 9 dígitos.";
+                estado.textContent = "Ingresa un número de celular válido de 9 dígitos.";
                 return;
             }
 
@@ -530,12 +844,13 @@
             bloqueCita.style.display = 'none';
             bloqueTodos.style.display = 'none';
             bloqueWa.style.display = 'none';
+            bloqueViernes.style.display = 'none';
             servicioSelect.innerHTML = '<option value="TODOS" selected>TODOS</option>';
             servicioSelect.value = "TODOS";
             ultimoPayloadCitas = null;
             celularCensoDestino = "";
             tieneGeoreferencia = false;
-            estado.textContent = "Validando celular, georreferencia y consultando citas...";
+            estado.textContent = "Verificando información...";
 
             try {
                 const resCenso = await fetch(`${SCRIPT_CENSO}?action=buscar&dni=${encodeURIComponent(dni)}`, { redirect: "follow" });
@@ -543,23 +858,24 @@
 
                 if (!dataCenso || dataCenso.status === "error") {
                     estado.classList.add('error');
-                    estado.textContent = "Paciente no encontrado en el censo.";
+                    estado.textContent = "El DNI ingresado no figura registrado actualmente.";
+                    mostrarBloqueActualizacionViernes("El DNI consultado aún no está registrado.");
                     return;
                 }
 
                 const tel1 = limpiarCelular(dataCenso.telefono || dataCenso.CELULAR || dataCenso["TELFONO-1"] || dataCenso["TELEFONO-1"]);
-                const tel2 = limpiarCelular(dataCenso["TELEFONO-2"] || dataCenso["TELFONO-2"] || dataCenso.celular2);
+                const tel2 = limpiarCelular(dataCenso["TELEFONO-2"] || dataCenso["TELEFONO-2"] || dataCenso.celular2);
                 const telefonosCenso = [tel1, tel2].filter(Boolean);
 
                 if (telefonosCenso.length === 0) {
                     estado.classList.add('error');
-                    estado.textContent = "El paciente no tiene un número de celular registrado en el censo.";
+                    estado.textContent = "No hay un número de celular vinculado a este DNI.";
                     return;
                 }
 
                 if (!telefonosCenso.includes(celularIngresado)) {
                     estado.classList.add('error');
-                    estado.textContent = "El celular ingresado no coincide con el registrado en el censo.";
+                    estado.textContent = "El celular ingresado no coincide con el número registrado.";
                     return;
                 }
 
@@ -571,7 +887,8 @@
                 tieneGeoreferencia = validarGeoreferenciaCenso(dataCenso);
                 if (!tieneGeoreferencia) {
                     estado.classList.add('error');
-                    estado.textContent = "El paciente no tiene georreferencia registrada en el censo. No se muestran los datos de la cita.";
+                    estado.textContent = "Aún no figura la georreferencia registrada para mostrar las citas.";
+                    mostrarBloqueActualizacionViernes("Aún no se tiene registrada la georreferencia para mostrar los datos de la cita.");
                     return;
                 }
 
@@ -584,11 +901,11 @@
                 poblarServicios(dataCitas);
                 actualizarVistaCita(true);
 
-                estado.textContent = "Consulta completada y lista para enviar al WhatsApp registrado.";
+                estado.textContent = "¡Listo! Aquí tienes la información actualizada.";
             } catch (err) {
                 console.error(err);
                 estado.classList.add('error');
-                estado.textContent = "Error al consultar los servicios.";
+                estado.textContent = "No se pudo completar la consulta en este momento.";
             }
         }
     </script>
