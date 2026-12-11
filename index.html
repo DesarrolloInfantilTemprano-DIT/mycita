@@ -27,10 +27,17 @@
             margin: 0 0 18px 0;
             font-size: 20px;
         }
-        .search-row {
-            display: flex;
+        .search-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
             gap: 10px;
             margin-bottom: 14px;
+            align-items: end;
+        }
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
         }
         .service-row {
             display: flex;
@@ -38,7 +45,7 @@
             gap: 6px;
             margin-bottom: 16px;
         }
-        .service-row label {
+        label {
             font-size: 11px;
             font-weight: bold;
             color: #64748b;
@@ -53,10 +60,6 @@
             background: #ffffff;
             color: #1e293b;
         }
-        .search-row input {
-            flex: 1;
-            font-size: 15px;
-        }
         button {
             padding: 10px 18px;
             border: none;
@@ -67,15 +70,38 @@
             font-size: 14px;
             cursor: pointer;
             white-space: nowrap;
+            height: 40px;
         }
         button:hover {
             background: #1d4ed8;
+        }
+        .btn-whatsapp {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px 18px;
+            border-radius: 8px;
+            background: #16a34a;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 14px;
+            text-decoration: none;
+            margin-top: 6px;
+        }
+        .btn-whatsapp:hover {
+            background: #15803d;
         }
         .estado {
             margin-bottom: 14px;
             font-size: 13px;
             color: #475569;
             min-height: 18px;
+        }
+        .estado.error {
+            color: #dc2626;
+            font-weight: bold;
         }
         .bloque {
             border: 1px solid #e2e8f0;
@@ -135,7 +161,8 @@
             color: #64748b;
             margin: 0;
         }
-        @media (max-width: 560px) {
+        @media (max-width: 600px) {
+            .search-grid { grid-template-columns: 1fr; }
             .grid-cita { grid-template-columns: 1fr; }
         }
     </style>
@@ -144,10 +171,19 @@
     <div class="card">
         <h1>Consulta por DNI: Datos y Última Cita</h1>
 
-        <div class="search-row">
-            <input type="text" id="dniInput" maxlength="8" placeholder="Ingrese DNI (8 dígitos)"
-                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)"
-                   onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+        <div class="search-grid">
+            <div class="field-group">
+                <label for="dniInput">DNI del Paciente</label>
+                <input type="text" id="dniInput" maxlength="8" placeholder="8 dígitos"
+                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)"
+                       onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+            </div>
+            <div class="field-group">
+                <label for="celularInput">Celular Registrado</label>
+                <input type="tel" id="celularInput" maxlength="9" placeholder="9 dígitos"
+                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9)"
+                       onkeydown="if(event.key === 'Enter') consultarPacienteYCita()">
+            </div>
             <button type="button" onclick="consultarPacienteYCita()">Consultar</button>
         </div>
 
@@ -190,6 +226,13 @@
             <h2>Cita Más Actual por Servicio</h2>
             <div id="contenedorTodosServicios"></div>
         </div>
+
+        <div id="bloqueWhatsapp" class="bloque">
+            <h2>Envío por WhatsApp al Celular del Censo</h2>
+            <a id="btnEnviarWhatsapp" class="btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">
+                Enviar resultados por WhatsApp
+            </a>
+        </div>
     </div>
 
     <script>
@@ -197,6 +240,14 @@
         const SCRIPT_CENSO = 'https://script.google.com/macros/s/AKfycbzV4-amqK-0j0KkL5D1ukGwVOMdwdzVdlUd7hnaQT3RlBDM-61tTo6oAaiXn7kYtD4xZA/exec';
 
         let ultimoPayloadCitas = null;
+        let celularCensoDestino = "";
+        let nombrePacienteActual = "-";
+
+        function limpiarCelular(valor) {
+            if (!valor) return "";
+            const soloDigitos = String(valor).replace(/\D/g, "");
+            return soloDigitos.length >= 9 ? soloDigitos.slice(-9) : "";
+        }
 
         function extraerSoloNombres(nombreCompleto) {
             if (!nombreCompleto || String(nombreCompleto).trim() === "" || String(nombreCompleto).trim() === "-") {
@@ -385,10 +436,42 @@
             bloqueTodos.style.display = 'block';
         }
 
-        function actualizarVistaCita() {
+        function actualizarEnlaceWhatsapp(ultimaCita, listaServicios) {
+            const bloqueWa = document.getElementById('bloqueWhatsapp');
+            const btnWa = document.getElementById('btnEnviarWhatsapp');
+
+            if (!celularCensoDestino) {
+                bloqueWa.style.display = 'none';
+                return;
+            }
+
+            const detalleServicios = listaServicios.length > 0
+                ? listaServicios.map(s => `• ${s.consultorioTexto}: ${s.fechaTexto} (${s.turnoTexto})`).join('\n')
+                : '• Sin citas registradas';
+
+            const mensaje = [
+                `Hola, te enviamos el resumen de cita de *${nombrePacienteActual}*:`,
+                ``,
+                `*Cita más actual:*`,
+                `Fecha: ${ultimaCita.fecha}`,
+                `Turno: ${ultimaCita.turno}`,
+                `Consultorio: ${ultimaCita.consultorio}`,
+                ``,
+                `*Última cita por servicio:*`,
+                detalleServicios
+            ].join('\n');
+
+            const urlWa = `https://wa.me/51${celularCensoDestino}?text=${encodeURIComponent(mensaje)}`;
+            btnWa.href = urlWa;
+            bloqueWa.style.display = 'block';
+            return urlWa;
+        }
+
+        function actualizarVistaCita(abrirWhatsapp = false) {
             if (!ultimoPayloadCitas) return;
             const servicioSeleccionado = document.getElementById('servicioSelect').value || "TODOS";
             const ultimaCita = extraerCitaMasActual(ultimoPayloadCitas, servicioSeleccionado);
+            const listaServicios = obtenerUltimaCitaPorServicio(ultimoPayloadCitas, servicioSeleccionado);
 
             document.getElementById('tituloCita').textContent = servicioSeleccionado === "TODOS"
                 ? "Cita Más Actual"
@@ -399,53 +482,92 @@
             document.getElementById('bloqueCita').style.display = 'block';
 
             renderizarTodosLosServicios(ultimoPayloadCitas, servicioSeleccionado);
+
+            const urlWa = actualizarEnlaceWhatsapp(ultimaCita, listaServicios);
+            if (abrirWhatsapp && urlWa) {
+                window.open(urlWa, '_blank', 'noopener,noreferrer');
+            }
         }
 
         async function consultarPacienteYCita() {
             const dni = document.getElementById('dniInput').value.trim();
+            const celularIngresado = limpiarCelular(document.getElementById('celularInput').value.trim());
             const estado = document.getElementById('estadoMsg');
             const bloquePac = document.getElementById('bloquePaciente');
             const bloqueCita = document.getElementById('bloqueCita');
             const bloqueTodos = document.getElementById('bloqueTodosServicios');
+            const bloqueWa = document.getElementById('bloqueWhatsapp');
             const servicioSelect = document.getElementById('servicioSelect');
 
+            estado.classList.remove('error');
+
             if (dni.length !== 8) {
+                estado.classList.add('error');
                 estado.textContent = "Ingrese un DNI válido de 8 dígitos.";
+                return;
+            }
+
+            if (celularIngresado.length !== 9) {
+                estado.classList.add('error');
+                estado.textContent = "Ingrese un número de celular válido de 9 dígitos.";
                 return;
             }
 
             bloquePac.style.display = 'none';
             bloqueCita.style.display = 'none';
             bloqueTodos.style.display = 'none';
+            bloqueWa.style.display = 'none';
             servicioSelect.innerHTML = '<option value="TODOS" selected>TODOS</option>';
             servicioSelect.value = "TODOS";
             ultimoPayloadCitas = null;
-            estado.textContent = "Consultando censo y citas...";
+            celularCensoDestino = "";
+            estado.textContent = "Validando celular y consultando citas...";
 
             try {
-                const [resCenso, resCitas] = await Promise.all([
-                    fetch(`${SCRIPT_CENSO}?action=buscar&dni=${encodeURIComponent(dni)}`, { redirect: "follow" }),
-                    fetch(`${SCRIPT_CITAS}?dni=${encodeURIComponent(dni)}`, { redirect: "follow" })
-                ]);
-
+                const resCenso = await fetch(`${SCRIPT_CENSO}?action=buscar&dni=${encodeURIComponent(dni)}`, { redirect: "follow" });
                 const dataCenso = await resCenso.json();
-                const dataCitas = await resCitas.json();
 
                 if (!dataCenso || dataCenso.status === "error") {
+                    estado.classList.add('error');
                     estado.textContent = "Paciente no encontrado en el censo.";
-                } else {
-                    const nombreCrudo = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || "-";
-                    document.getElementById('pacNombre').textContent = extraerSoloNombres(nombreCrudo);
-                    bloquePac.style.display = 'block';
+                    return;
                 }
+
+                const tel1 = limpiarCelular(dataCenso.telefono || dataCenso.CELULAR || dataCenso["TELFONO-1"] || dataCenso["TELEFONO-1"]);
+                const tel2 = limpiarCelular(dataCenso["TELEFONO-2"] || dataCenso["TELFONO-2"] || dataCenso.celular2);
+                const telefonosCenso = [tel1, tel2].filter(Boolean);
+
+                if (telefonosCenso.length === 0) {
+                    estado.classList.add('error');
+                    estado.textContent = "El paciente no tiene un número de celular registrado en el censo.";
+                    return;
+                }
+
+                if (!telefonosCenso.includes(celularIngresado)) {
+                    estado.classList.add('error');
+                    estado.textContent = "El celular ingresado no coincide con el registrado en el censo.";
+                    return;
+                }
+
+                // Se envía siempre al celular registrado en el censo (el coincidente o el principal)
+                celularCensoDestino = telefonosCenso.includes(celularIngresado) ? celularIngresado : telefonosCenso[0];
+
+                const resCitas = await fetch(`${SCRIPT_CITAS}?dni=${encodeURIComponent(dni)}`, { redirect: "follow" });
+                const dataCitas = await resCitas.json();
+
+                const nombreCrudo = dataCenso.nombreB || dataCenso.NOMBRE || dataCenso.nombre || "-";
+                nombrePacienteActual = extraerSoloNombres(nombreCrudo);
+                document.getElementById('pacNombre').textContent = nombrePacienteActual;
+                bloquePac.style.display = 'block';
 
                 ultimoPayloadCitas = dataCitas;
                 poblarServicios(dataCitas);
-                actualizarVistaCita();
+                actualizarVistaCita(true);
 
-                estado.textContent = "Consulta completada.";
+                estado.textContent = "Consulta completada y lista para enviar al WhatsApp registrado.";
             } catch (err) {
                 console.error(err);
+                estado.classList.add('error');
                 estado.textContent = "Error al consultar los servicios.";
             }
         }
