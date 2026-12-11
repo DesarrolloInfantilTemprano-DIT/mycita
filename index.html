@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Consulta de Paciente y Cita Más Actual</title>
+    <title>Consulta de Paciente y Última Cita por Servicio</title>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -30,13 +30,36 @@
         .search-row {
             display: flex;
             gap: 10px;
-            margin-bottom: 18px;
+            margin-bottom: 14px;
         }
-        input {
-            flex: 1;
+        .service-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+        .service-row label {
+            font-size: 11px;
+            font-weight: bold;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+        input, select {
+            width: 100%;
             padding: 10px 12px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
+            font-size: 14px;
+            background: #ffffff;
+            color: #1e293b;
+        }
+        select:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .search-row input {
+            flex: 1;
             font-size: 15px;
         }
         button {
@@ -48,6 +71,7 @@
             font-weight: bold;
             font-size: 14px;
             cursor: pointer;
+            white-space: nowrap;
         }
         button:hover {
             background: #1d4ed8;
@@ -109,6 +133,13 @@
             <button type="button" onclick="consultarPacienteYCita()">Consultar</button>
         </div>
 
+        <div class="service-row">
+            <label for="servicioSelect">Servicio / Consultorio</label>
+            <select id="servicioSelect" disabled onchange="actualizarVistaCita()">
+                <option value="TODOS">TODOS</option>
+            </select>
+        </div>
+
         <div id="estadoMsg" class="estado"></div>
 
         <div id="bloquePaciente" class="bloque">
@@ -142,7 +173,7 @@
         </div>
 
         <div id="bloqueCita" class="bloque">
-            <h2>Cita Más Actual</h2>
+            <h2 id="tituloCita">Cita Más Actual</h2>
             <div class="grid-cita">
                 <div>
                     <div class="dato-label">Fecha de Cita</div>
@@ -163,6 +194,8 @@
     <script>
         const SCRIPT_CITAS = 'https://script.google.com/macros/s/AKfycbwLOYe1VYgfQNRR9O0xeHXSAyUYnaXYbbcKBsDBGkoOYwfrD9X_lJfZzA7dvK_1LeSk/exec';
         const SCRIPT_CENSO = 'https://script.google.com/macros/s/AKfycbzV4-amqK-0j0KkL5D1ukGwVOMdwdzVdlUd7hnaQT3RlBDM-61tTo6oAaiXn7kYtD4xZA/exec';
+
+        let ultimoPayloadCitas = null;
 
         function formatearFecha(valor) {
             if (!valor || valor === '-') return "-";
@@ -197,23 +230,65 @@
             return isNaN(d.getTime()) ? null : d;
         }
 
-        function extraerCitaMasActual(payloadCitas) {
-            // Tu Apps Script devuelve: { encontrado, fechaCitaCred, historial: [{ fecha, turno, consultorio }] }
-            let registros = [];
-            if (payloadCitas && Array.isArray(payloadCitas.historial) && payloadCitas.historial.length > 0) {
-                registros = payloadCitas.historial;
-            } else if (Array.isArray(payloadCitas)) {
-                registros = payloadCitas;
-            } else if (payloadCitas && Array.isArray(payloadCitas.data)) {
-                registros = payloadCitas.data;
+        function obtenerRegistrosCitas(payloadCitas) {
+            if (payloadCitas && Array.isArray(payloadCitas.historial)) {
+                return payloadCitas.historial;
             }
+            if (Array.isArray(payloadCitas)) {
+                return payloadCitas;
+            }
+            if (payloadCitas && Array.isArray(payloadCitas.data)) {
+                return payloadCitas.data;
+            }
+            return [];
+        }
 
-            let mejorFechaObj = null;
-            let mejorFechaTexto = (payloadCitas && payloadCitas.fechaCitaCred) ? formatearFecha(payloadCitas.fechaCitaCred) : "-";
-            let mejorTurno = "-";
-            let mejorConsultorio = "-";
+        function poblarServicios(payloadCitas) {
+            const select = document.getElementById('servicioSelect');
+            const registros = obtenerRegistrosCitas(payloadCitas);
+            const serviciosSet = new Set();
 
             for (const reg of registros) {
+                if (!reg || typeof reg !== 'object') continue;
+                const cons = reg.consultorio || reg.CONSULTORIO || "";
+                const limpio = String(cons).trim().toUpperCase();
+                if (limpio && limpio !== "-") {
+                    serviciosSet.add(limpio);
+                }
+            }
+
+            select.innerHTML = '<option value="TODOS">TODOS</option>';
+            Array.from(serviciosSet).sort().forEach(serv => {
+                const opt = document.createElement('option');
+                opt.value = serv;
+                opt.textContent = serv;
+                select.appendChild(opt);
+            });
+
+            select.disabled = false;
+            select.value = "TODOS";
+        }
+
+        function extraerCitaMasActual(payloadCitas, servicioFiltro = "TODOS") {
+            const registros = obtenerRegistrosCitas(payloadCitas);
+            const filtroNormalizado = (servicioFiltro || "TODOS").trim().toUpperCase();
+
+            const registrosFiltrados = filtroNormalizado === "TODOS"
+                ? registros
+                : registros.filter(reg => {
+                    if (!reg || typeof reg !== 'object') return false;
+                    const cons = String(reg.consultorio || reg.CONSULTORIO || "").trim().toUpperCase();
+                    return cons === filtroNormalizado;
+                });
+
+            let mejorFechaObj = null;
+            let mejorFechaTexto = (filtroNormalizado === "TODOS" && payloadCitas && payloadCitas.fechaCitaCred)
+                ? formatearFecha(payloadCitas.fechaCitaCred)
+                : "-";
+            let mejorTurno = "-";
+            let mejorConsultorio = filtroNormalizado !== "TODOS" ? filtroNormalizado : "-";
+
+            for (const reg of registrosFiltrados) {
                 if (!reg || typeof reg !== 'object') continue;
 
                 const rawFecha = reg.fecha || reg.FECHA_CITA || reg.fechaCita || "";
@@ -248,11 +323,26 @@
             };
         }
 
+        function actualizarVistaCita() {
+            if (!ultimoPayloadCitas) return;
+            const servicioSeleccionado = document.getElementById('servicioSelect').value;
+            const ultimaCita = extraerCitaMasActual(ultimoPayloadCitas, servicioSeleccionado);
+
+            document.getElementById('tituloCita').textContent = servicioSeleccionado === "TODOS"
+                ? "Cita Más Actual"
+                : `Cita Más Actual (${servicioSeleccionado})`;
+            document.getElementById('citaFecha').textContent = ultimaCita.fecha;
+            document.getElementById('citaTurno').textContent = ultimaCita.turno;
+            document.getElementById('citaConsultorio').textContent = ultimaCita.consultorio;
+            document.getElementById('bloqueCita').style.display = 'block';
+        }
+
         async function consultarPacienteYCita() {
             const dni = document.getElementById('dniInput').value.trim();
             const estado = document.getElementById('estadoMsg');
             const bloquePac = document.getElementById('bloquePaciente');
             const bloqueCita = document.getElementById('bloqueCita');
+            const servicioSelect = document.getElementById('servicioSelect');
 
             if (dni.length !== 8) {
                 estado.textContent = "Ingrese un DNI válido de 8 dígitos.";
@@ -261,6 +351,9 @@
 
             bloquePac.style.display = 'none';
             bloqueCita.style.display = 'none';
+            servicioSelect.disabled = true;
+            servicioSelect.innerHTML = '<option value="TODOS">TODOS</option>';
+            ultimoPayloadCitas = null;
             estado.textContent = "Consultando censo y citas...";
 
             try {
@@ -284,11 +377,9 @@
                     bloquePac.style.display = 'block';
                 }
 
-                const ultimaCita = extraerCitaMasActual(dataCitas);
-                document.getElementById('citaFecha').textContent = ultimaCita.fecha;
-                document.getElementById('citaTurno').textContent = ultimaCita.turno;
-                document.getElementById('citaConsultorio').textContent = ultimaCita.consultorio;
-                bloqueCita.style.display = 'block';
+                ultimoPayloadCitas = dataCitas;
+                poblarServicios(dataCitas);
+                actualizarVistaCita();
 
                 estado.textContent = "Consulta completada.";
             } catch (err) {
